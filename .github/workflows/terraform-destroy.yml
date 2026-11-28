@@ -1,0 +1,41 @@
+name: Terraform Destroy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Start Floci
+        run: |
+          docker run -d \
+            --name floci \
+            -p 4566:4566 \
+            floci/floci:latest
+
+      - name: Wait for Floci
+        run: sleep 20
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Destroy
+        run: |
+          terraform destroy -auto-approve \
+          -var="bucket_name=github-actions-demo" \
+          -var="s3_endpoint=http://localhost:4566"
