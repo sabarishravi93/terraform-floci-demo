@@ -1,0 +1,69 @@
+name: Terraform PR Validation
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Floci
+        run: |
+          docker run -d \
+            --name floci \
+            -p 4566:4566 \
+            floci/floci:latest
+
+      - name: Wait for Floci
+        run: |
+          sleep 20
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        run: |
+          terraform init
+
+      - name: Terraform Format Check
+        run: |
+          terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        run: |
+          terraform validate
+
+      - name: Terraform Plan
+        run: |
+          terraform plan \
+          -var="bucket_name=pr-bucket" \
+          -var="s3_endpoint=http://localhost:4566"
+
+      - name: Terraform Apply
+        run: |
+          terraform apply \
+          -auto-approve \
+          -var="bucket_name=pr-bucket" \
+          -var="s3_endpoint=http://localhost:4566"
+
+      - name: Verify Bucket
+        run: |
+          aws s3 ls \
+          --endpoint-url http://localhost:4566
+
+      - name: Terraform Destroy
+        if: always()
+        run: |
+          terraform destroy \
+          -auto-approve \
+          -var="bucket_name=pr-bucket" \
+          -var="s3_endpoint=http://localhost:4566"
